@@ -128,6 +128,11 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
 
   const isPending = pendingUid !== undefined;
   const soleWallet = wallets.length === 1 ? wallets[0] : undefined;
+  // Naming the wallet is only useful when discovery actually identified one.
+  // The server render and the pre-discovery client render see just the generic
+  // fallback, whose name is the literal string "Injected" — jargon, and a promise
+  // about which wallet will open that we cannot keep.
+  const namedSoleWallet = soleWallet && !needsProbe ? soleWallet : undefined;
 
   return (
     <>
@@ -152,7 +157,11 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
             aria-hidden="true"
           />
         )}
-        {isPending ? "Connecting…" : soleWallet ? `Connect ${soleWallet.name}` : "Connect wallet"}
+        {isPending
+          ? "Connecting…"
+          : namedSoleWallet
+            ? `Connect ${namedSoleWallet.name}`
+            : "Connect wallet"}
       </button>
 
       <WalletPicker
