@@ -1,8 +1,11 @@
 "use client";
 
-import { useConnection, useConnect, useConnectors, useDisconnect } from "wagmi";
+import { useEffect, useMemo, useState } from "react";
+import { useConnection, useConnect, useConnectors, useDisconnect, type Connector } from "wagmi";
 import { AddressPill } from "./AddressPill";
+import { WalletPicker } from "./WalletPicker";
 import { CloseIcon } from "@/components/ui/Icons";
+import { isUnverifiedFallback, resolveWalletConnectors } from "@/lib/wallets";
 
 interface ConnectButtonProps {
   layout?: "header" | "menu";
@@ -12,13 +15,62 @@ interface ConnectButtonProps {
 export function ConnectButton({ layout = "header", onAction }: ConnectButtonProps) {
   const { address, isConnected } = useConnection();
   const connectors = useConnectors();
-  const { mutate: connect, isPending } = useConnect();
+  const { mutate: connect } = useConnect();
   const { mutate: disconnect } = useDisconnect();
   const isMenu = layout === "menu";
+
+  const wallets = useMemo(() => resolveWalletConnectors(connectors), [connectors]);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingUid, setPendingUid] = useState<string | undefined>(undefined);
+
+  // The generic fallback connector exists whether or not a wallet is installed,
+  // so its presence proves nothing — only a `getProvider()` probe does.
+  const needsProbe = isUnverifiedFallback(wallets);
+  const [probedProvider, setProbedProvider] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!needsProbe) return;
+    const fallback = wallets[0];
+    if (!fallback) return;
+
+    let cancelled = false;
+    fallback
+      .getProvider()
+      .then((provider) => {
+        if (!cancelled) setProbedProvider(Boolean(provider));
+      })
+      .catch(() => {
+        if (!cancelled) setProbedProvider(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsProbe, wallets]);
+
+  // Discovery is client-only, so the server render and first client render both
+  // see the bare fallback with the probe unsettled (`null`). Assume a wallet is
+  // present until proven otherwise — flashing "install a wallet" at someone who
+  // has one is worse than a button that is briefly premature.
+  const hasConnectableWallet = !needsProbe || probedProvider !== false;
 
   function disconnectWallet(): void {
     disconnect();
     onAction?.();
+  }
+
+  function connectWallet(connector: Connector): void {
+    setPendingUid(connector.uid);
+    connect(
+      { connector },
+      {
+        onSuccess: () => {
+          setPickerOpen(false);
+          onAction?.();
+        },
+        onSettled: () => setPendingUid(undefined),
+      },
+    );
   }
 
   if (isConnected && address) {
@@ -57,27 +109,59 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
     );
   }
 
-  const primaryConnector = connectors[0];
-
-  function connectWallet(): void {
-    if (!primaryConnector) return;
-    connect({ connector: primaryConnector });
-    onAction?.();
+  // No wallet announced itself and the fallback has no provider behind it, so
+  // there is nothing to connect to. A disabled button gives no way forward.
+  if (wallets.length === 0 || !hasConnectableWallet) {
+    return (
+      <a
+        href="https://ethereum.org/en/wallets/find-wallet/"
+        target="_blank"
+        rel="noreferrer noopener"
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-border px-4 py-2 text-sm font-semibold text-ink transition-[transform,border-color] duration-150 hover:scale-[.96] hover:border-accent active:scale-[.92] ${
+          isMenu ? "w-full" : ""
+        }`}
+      >
+        No wallet detected — install one
+      </a>
+    );
   }
 
+  const isPending = pendingUid !== undefined;
+  const soleWallet = wallets.length === 1 ? wallets[0] : undefined;
+
   return (
-    <button
-      type="button"
-      disabled={!primaryConnector || isPending}
-      onClick={connectWallet}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-accent-on transition-transform duration-150 hover:scale-[.96] active:scale-[.92] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:scale-100 ${
-        isMenu ? "w-full" : ""
-      }`}
-    >
-      {isPending && (
-        <span className="animate-spin h-3.5 w-3.5 rounded-full border-2 border-current border-r-transparent" />
-      )}
-      {isPending ? "Connecting…" : "Connect wallet"}
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={isPending}
+        onClick={() => {
+          if (soleWallet) {
+            connectWallet(soleWallet);
+            return;
+          }
+          setPickerOpen(true);
+        }}
+        aria-haspopup={soleWallet ? undefined : "dialog"}
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-accent-on transition-transform duration-150 hover:scale-[.96] active:scale-[.92] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:scale-100 ${
+          isMenu ? "w-full" : ""
+        }`}
+      >
+        {isPending && (
+          <span
+            className="animate-spin h-3.5 w-3.5 rounded-full border-2 border-current border-r-transparent"
+            aria-hidden="true"
+          />
+        )}
+        {isPending ? "Connecting…" : soleWallet ? `Connect ${soleWallet.name}` : "Connect wallet"}
+      </button>
+
+      <WalletPicker
+        open={pickerOpen}
+        wallets={wallets}
+        pendingId={pendingUid}
+        onSelect={connectWallet}
+        onClose={() => setPickerOpen(false)}
+      />
+    </>
   );
 }

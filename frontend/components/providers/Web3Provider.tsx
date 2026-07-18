@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { createConfig, http, WagmiProvider } from "wagmi";
-import { injected, walletConnect } from "wagmi/connectors";
+import { injected } from "wagmi/connectors";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMonadTestnetChain } from "@/lib/chain";
 import { validateContractConfig } from "@/lib/contract";
@@ -27,16 +27,22 @@ const queryClient = new QueryClient();
  * `reconnect`, which rebuilds live connector instances.
  * See https://wagmi.sh/react/guides/ssr.
  */
-export function buildWagmiConfig(rpcUrl: string, walletConnectProjectId?: string) {
+export function buildWagmiConfig(rpcUrl: string) {
   const chain = createMonadTestnetChain(rpcUrl);
 
   return createConfig({
     chains: [chain],
     ssr: true,
-    connectors: [
-      injected(),
-      ...(walletConnectProjectId ? [walletConnect({ projectId: walletConnectProjectId })] : []),
-    ],
+    // EIP-6963: every installed wallet announces itself, so wagmi builds one
+    // named connector per wallet with no configuration and no third-party
+    // service. This defaults to true — set explicitly because the wallet picker
+    // depends on it, and a silent default flip would quietly degrade the picker
+    // to a single unnamed "Injected" entry.
+    multiInjectedProviderDiscovery: true,
+    // Fallback for wallets that inject a provider without announcing themselves.
+    // When discovery finds anything, the picker drops this duplicate — see
+    // `resolveWalletConnectors` in lib/wallets.ts.
+    connectors: [injected()],
     transports: {
       [chain.id]: http(rpcUrl),
     },
@@ -45,14 +51,13 @@ export function buildWagmiConfig(rpcUrl: string, walletConnectProjectId?: string
 
 export function Web3Provider({ children }: { children: ReactNode }) {
   const rpcUrl = process.env.NEXT_PUBLIC_MONAD_RPC_URL;
-  const walletConnectProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
 
   const validation = useMemo(() => validateContractConfig(rpcUrl), [rpcUrl]);
 
   const config = useMemo(() => {
     if (!validation.ok || !validation.config) return null;
-    return buildWagmiConfig(validation.config.rpcUrl, walletConnectProjectId);
-  }, [validation, walletConnectProjectId]);
+    return buildWagmiConfig(validation.config.rpcUrl);
+  }, [validation]);
 
   if (!validation.ok || !config) {
     return <ConfigErrorScreen errors={validation.errors} />;
