@@ -1,0 +1,26 @@
+{
+  "name": "proofflow-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write AGENTS.md README.md hardhat.config.ts package.json tsconfig.json .prettierrc.json contracts test scripts shared/contracts shared/deployments docs/backend-plan.md docs/backend-security.md docs/backend-testing.md docs/contract-interface.md",
+    "format:check": "prettier --check AGENTS.md README.md hardhat.config.ts package.json tsconfig.json .prettierrc.json contracts test scripts shared/contracts shared/deployments docs/backend-plan.md docs/backend-security.md docs/backend-testing.md docs/contract-interface.md",
+    "export:abi": "tsx scripts/export-abi.ts",
+    "deploy:testnet": "hardhat run scripts/deploy.ts --network monadTestnet",
+    "verify:testnet": "hardhat verify --network monadTestnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@types/node": "^22.15.0",
+    "dotenv": "^16.5.0",
+    "hardhat": "^2.26.0",
+    "prettier": "^3.5.3",
+    "prettier-plugin-solidity": "^1.4.3",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "networkName": "Monad Testnet",
+  "chainId": 10143,
+  "contractName": "ProofFlowEscrow",
+  "contractAddress": "0x9213960773664CE0C9916B2600a9d05638Ac9852",
+  "deploymentTransactionHash": "0x842e6a274f14851f2e4d9e798a9f2d47d89775c20b9a32966c18192894cfca58",
+  "deployerAddress": "0xB3F4B99E4dF9e9817Da67b33e75B49B2F01bf690",
+  "explorerUrl": "https://monadvision.com/contracts/full_match/10143/0x9213960773664CE0C9916B2600a9d05638Ac9852/",
+  "verified": true,
+  "deployedAt": "2026-07-16T00:26:43.494Z",
+  "gitCommit": ""
+}
