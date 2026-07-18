@@ -52,7 +52,9 @@ Frontend tests live inside the frontend package (co-located `*.test.tsx` or a fr
 - Deployment manifest: `shared/deployments/monad-testnet.json` (address, chain ID, tx hash, deployer, explorer URL — **no RPC URL**, see below)
 - Interface reference: `docs/contract-interface.md`
 
-The manifest has no RPC endpoint. wagmi needs one from environment variables (`NEXT_PUBLIC_MONAD_RPC_URL`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`), never hardcoded and never taken from memory/tutorials. See `docs/frontend-plan.md` for startup validation rules.
+The manifest has no RPC endpoint. wagmi needs one from `NEXT_PUBLIC_MONAD_RPC_URL`, never hardcoded and never taken from memory/tutorials. See `docs/frontend-plan.md` for startup validation rules.
+
+Wallet connection uses EIP-6963 discovery only (`multiInjectedProviderDiscovery`), which names every installed browser wallet with no project id and no third-party service. There is no WalletConnect connector and no `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` — do not reintroduce one without a reason mobile/QR connection is required.
 
 ## Design-system rules
 

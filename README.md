@@ -52,6 +52,6 @@ npm test
 npm run build
 ```
 
-Copy `frontend/.env.example` to an untracked `frontend/.env` and set `NEXT_PUBLIC_MONAD_RPC_URL` (required) and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (optional — enables WalletConnect alongside injected browser wallets). Missing or invalid configuration renders a configuration-error screen instead of the app shell; it never falls back to a placeholder value.
+Copy `frontend/.env.example` to an untracked `frontend/.env` and set `NEXT_PUBLIC_MONAD_RPC_URL` (required). Missing or invalid configuration renders a configuration-error screen instead of the app shell; it never falls back to a placeholder value. Wallet connection needs no configuration: EIP-6963 discovery names whichever wallets are installed in the browser.
 
 See [docs/frontend-architecture.md](docs/frontend-architecture.md) for how the frontend is put together, [docs/frontend-testing.md](docs/frontend-testing.md) for what's been verified and what's still open, and [docs/demo-runbook.md](docs/demo-runbook.md) for the manual two-wallet walkthrough.

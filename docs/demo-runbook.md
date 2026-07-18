@@ -8,7 +8,7 @@ This is a manual test procedure, not something this agent can execute or has exe
   - **Wallet A — freelancer**
   - **Wallet B — client**
 - Both wallets added to Monad Testnet (chain ID `10143`).
-- `frontend/.env` populated from `frontend/.env.example` with a real `NEXT_PUBLIC_MONAD_RPC_URL`, and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` if testing WalletConnect.
+- `frontend/.env` populated from `frontend/.env.example` with a real `NEXT_PUBLIC_MONAD_RPC_URL`.
 - `npm run dev` running inside `frontend/`, app reachable in a browser.
 
 ## Walkthrough
@@ -32,4 +32,4 @@ This is a manual test procedure, not something this agent can execute or has exe
 
 ## What this runbook does not cover
 
-Load testing, multi-agreement-per-wallet volume behavior beyond a handful of agreements, and WalletConnect-specific mobile wallet flows are out of scope for this MVP walkthrough.
+Load testing and multi-agreement-per-wallet volume behavior beyond a handful of agreements are out of scope for this MVP walkthrough. Mobile and QR wallet flows are not covered at all: connection is EIP-6963 browser-extension discovery only, so the walkthrough assumes both wallets are extensions in a desktop browser.

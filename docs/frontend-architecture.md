@@ -22,7 +22,9 @@ Verified empirically: `npm run build` (Next.js production build via Turbopack) c
 
 ### Startup validation flow
 
-`components/providers/Web3Provider.tsx` reads `NEXT_PUBLIC_MONAD_RPC_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` from `process.env`, calls `validateContractConfig`, and only constructs a wagmi `config` (chain + connectors + transport) if validation passed. If validation fails, it renders `ConfigErrorScreen` with the collected error list instead of the app shell — the rest of the app (including every page) is unreachable until configuration is fixed. `walletConnect` is only added to the connector list when a project ID is present; `injected()` (browser wallet extensions) is always available.
+`components/providers/Web3Provider.tsx` reads `NEXT_PUBLIC_MONAD_RPC_URL` from `process.env`, calls `validateContractConfig`, and only constructs a wagmi `config` (chain + connectors + transport) if validation passed. If validation fails, it renders `ConfigErrorScreen` with the collected error list instead of the app shell — the rest of the app (including every page) is unreachable until configuration is fixed.
+
+Connectors come from EIP-6963 discovery (`multiInjectedProviderDiscovery`), which announces one named connector per installed browser wallet, plus `injected()` as a fallback for wallets that inject without announcing. `lib/wallets.ts` filters that fallback out of the picker whenever discovery found named wallets, since it would otherwise appear as a nameless duplicate; because it exists even with no wallet installed, the empty state is decided by a `getProvider()` probe rather than by its presence. No WalletConnect, and so no project id.
 
 ## Page architecture (App Router)
 
