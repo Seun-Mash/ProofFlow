@@ -33,15 +33,11 @@ export function buildWagmiConfig(rpcUrl: string) {
   return createConfig({
     chains: [chain],
     ssr: true,
-    // EIP-6963: every installed wallet announces itself, so wagmi builds one
-    // named connector per wallet with no configuration and no third-party
-    // service. This defaults to true — set explicitly because the wallet picker
-    // depends on it, and a silent default flip would quietly degrade the picker
-    // to a single unnamed "Injected" entry.
+    // Defaults to true; set explicitly because the wallet picker depends on it
+    // and a silent default flip would degrade it to one unnamed entry.
     multiInjectedProviderDiscovery: true,
-    // Fallback for wallets that inject a provider without announcing themselves.
-    // When discovery finds anything, the picker drops this duplicate — see
-    // `resolveWalletConnectors` in lib/wallets.ts.
+    // Fallback for wallets that inject without announcing. Filtered out of the
+    // picker when discovery finds named wallets (see lib/wallets.ts).
     connectors: [injected()],
     transports: {
       [chain.id]: http(rpcUrl),

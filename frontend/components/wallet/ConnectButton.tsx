@@ -24,8 +24,6 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pendingUid, setPendingUid] = useState<string | undefined>(undefined);
 
-  // The generic fallback connector exists whether or not a wallet is installed,
-  // so its presence proves nothing — only a `getProvider()` probe does.
   const needsProbe = isUnverifiedFallback(wallets);
   const [probedProvider, setProbedProvider] = useState<boolean | null>(null);
 
@@ -48,10 +46,8 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
     };
   }, [needsProbe, wallets]);
 
-  // Discovery is client-only, so the server render and first client render both
-  // see the bare fallback with the probe unsettled (`null`). Assume a wallet is
-  // present until proven otherwise — flashing "install a wallet" at someone who
-  // has one is worse than a button that is briefly premature.
+  // Until the probe settles, assume a wallet is present: flashing "install a
+  // wallet" at someone who has one is the worse failure.
   const hasConnectableWallet = !needsProbe || probedProvider !== false;
 
   function disconnectWallet(): void {
@@ -109,8 +105,7 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
     );
   }
 
-  // No wallet announced itself and the fallback has no provider behind it, so
-  // there is nothing to connect to. A disabled button gives no way forward.
+  // Nothing to connect to. A disabled button would give no way forward.
   if (wallets.length === 0 || !hasConnectableWallet) {
     return (
       <a
@@ -128,10 +123,8 @@ export function ConnectButton({ layout = "header", onAction }: ConnectButtonProp
 
   const isPending = pendingUid !== undefined;
   const soleWallet = wallets.length === 1 ? wallets[0] : undefined;
-  // Naming the wallet is only useful when discovery actually identified one.
-  // The server render and the pre-discovery client render see just the generic
-  // fallback, whose name is the literal string "Injected" — jargon, and a promise
-  // about which wallet will open that we cannot keep.
+  // Only name the wallet once discovery identified one; the generic fallback is
+  // literally named "Injected".
   const namedSoleWallet = soleWallet && !needsProbe ? soleWallet : undefined;
 
   return (
