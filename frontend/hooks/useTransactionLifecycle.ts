@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hash } from "viem";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { useQueryClient } from "@tanstack/react-query";
 import { decodeContractError } from "@/lib/errors";
 
 /**
@@ -24,6 +25,15 @@ export type TransactionLifecycleState =
   | "error";
 
 const DROPPED_TIMEOUT_MS = 120_000;
+
+/**
+ * wagmi builds every contract-read query key as ['readContract', …] or
+ * ['readContracts', …]. Matching on that prefix invalidates contract state only,
+ * leaving connection/balance/ens queries untouched.
+ */
+function isContractRead(queryKey: readonly unknown[]): boolean {
+  return queryKey[0] === "readContract" || queryKey[0] === "readContracts";
+}
 
 /**
  * Loosely-typed view of a useSimulateContract result. `ReturnType<typeof useSimulateContract>`
@@ -61,6 +71,8 @@ export function useTransactionLifecycle({
   const [rejected, setRejected] = useState(false);
   const [dropped, setDropped] = useState(false);
   const droppedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invalidatedFor = useRef<Hash | null>(null);
+  const queryClient = useQueryClient();
 
   const {
     mutate: writeContract,
@@ -85,6 +97,28 @@ export function useTransactionLifecycle({
       if (droppedTimer.current) clearTimeout(droppedTimer.current);
     };
   }, [hash, receipt]);
+
+  /**
+   * A confirmed write invalidates every cached contract read, so drop them here
+   * rather than at each call site — otherwise a screen that was visited before
+   * the write (typically the dashboard) remounts straight onto its stale cache
+   * and silently omits what just happened.
+   *
+   * Mounted reads are invalidated so they refetch in place and keep showing data
+   * while it updates. Unmounted reads are removed outright: their next mount then
+   * renders a loading state and fetches fresh, instead of painting stale rows
+   * that only correct themselves a round trip later.
+   */
+  useEffect(() => {
+    if (!hash || receipt?.status !== "success" || invalidatedFor.current === hash) return;
+    invalidatedFor.current = hash;
+    queryClient.invalidateQueries({
+      predicate: (query) => isContractRead(query.queryKey) && query.isActive(),
+    });
+    queryClient.removeQueries({
+      predicate: (query) => isContractRead(query.queryKey) && !query.isActive(),
+    });
+  }, [hash, receipt, queryClient]);
 
   const execute = useCallback(() => {
     if (!simulateQuery.data?.request) return;

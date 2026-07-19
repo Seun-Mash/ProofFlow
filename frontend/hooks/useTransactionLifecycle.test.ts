@@ -19,6 +19,16 @@ let receiptState: {
   error: Error | null;
 } = { data: undefined, isLoading: false, isSuccess: false, isError: false, error: null };
 
+const invalidateQueriesMock = vi.fn();
+const removeQueriesMock = vi.fn();
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({
+    invalidateQueries: invalidateQueriesMock,
+    removeQueries: removeQueriesMock,
+  }),
+}));
+
 vi.mock("wagmi", () => ({
   useWriteContract: () => ({
     mutate: writeContractMock,
@@ -198,6 +208,66 @@ describe("useTransactionLifecycle", () => {
     });
 
     expect(result.current.state).toBe("dropped");
+  });
+
+  it("drops cached contract reads once a receipt confirms success", () => {
+    writeContractState.data = "0x842e6a274f14851f2e4d9e798a9f2d47d89775c20b9a32966c18192894cfca58";
+    receiptState.isSuccess = true;
+    receiptState.data = { status: "success" };
+
+    renderHook(() => useTransactionLifecycle({ simulateQuery: idleSimulateQuery(), enabled: true }));
+
+    expect(invalidateQueriesMock).toHaveBeenCalledTimes(1);
+    expect(removeQueriesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves cached reads alone while the transaction is still unconfirmed", () => {
+    writeContractState.data = "0x842e6a274f14851f2e4d9e798a9f2d47d89775c20b9a32966c18192894cfca58";
+    receiptState.isLoading = true;
+
+    renderHook(() => useTransactionLifecycle({ simulateQuery: idleSimulateQuery(), enabled: true }));
+
+    expect(invalidateQueriesMock).not.toHaveBeenCalled();
+    expect(removeQueriesMock).not.toHaveBeenCalled();
+  });
+
+  it("does not drop cached reads when the receipt confirms a revert", () => {
+    writeContractState.data = "0x842e6a274f14851f2e4d9e798a9f2d47d89775c20b9a32966c18192894cfca58";
+    receiptState.isSuccess = true;
+    receiptState.data = { status: "reverted" };
+
+    renderHook(() => useTransactionLifecycle({ simulateQuery: idleSimulateQuery(), enabled: true }));
+
+    expect(invalidateQueriesMock).not.toHaveBeenCalled();
+    expect(removeQueriesMock).not.toHaveBeenCalled();
+  });
+
+  it("targets contract reads only, refetching mounted ones and evicting unmounted ones", () => {
+    writeContractState.data = "0x842e6a274f14851f2e4d9e798a9f2d47d89775c20b9a32966c18192894cfca58";
+    receiptState.isSuccess = true;
+    receiptState.data = { status: "success" };
+
+    renderHook(() => useTransactionLifecycle({ simulateQuery: idleSimulateQuery(), enabled: true }));
+
+    type Predicate = (query: { queryKey: readonly unknown[]; isActive: () => boolean }) => boolean;
+    const invalidate = invalidateQueriesMock.mock.calls[0]?.[0].predicate as Predicate;
+    const remove = removeQueriesMock.mock.calls[0]?.[0].predicate as Predicate;
+    const query = (key: string, active: boolean) => ({ queryKey: [key], isActive: () => active });
+
+    // Mounted contract reads refetch in place; unmounted ones are evicted so the
+    // next mount cannot paint stale rows.
+    expect(invalidate(query("readContract", true))).toBe(true);
+    expect(invalidate(query("readContracts", true))).toBe(true);
+    expect(invalidate(query("readContract", false))).toBe(false);
+    expect(remove(query("readContract", false))).toBe(true);
+    expect(remove(query("readContracts", false))).toBe(true);
+    expect(remove(query("readContract", true))).toBe(false);
+
+    // Non-contract wagmi queries are never touched.
+    for (const key of ["connect", "balance", "ensName", "transactionReceipt"]) {
+      expect(invalidate(query(key, true))).toBe(false);
+      expect(remove(query(key, false))).toBe(false);
+    }
   });
 
   it("resets rejected/dropped flags and delegates to the underlying write reset", () => {
