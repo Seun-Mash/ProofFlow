@@ -2,6 +2,8 @@
 
 ProofFlow is a Monad Testnet milestone escrow app. A freelancer creates an agreement, the nominated client funds it with native MON, the freelancer submits, the client may request revisions, and approval releases or defers payment.
 
+**Live demo:** https://proof-flow-blond.vercel.app/ — Monad Testnet only. MON used here has no mainnet value. Requires a browser wallet extension (connection is EIP-6963 discovery, so mobile and QR flows are not supported).
+
 This repository holds two independent workspaces: the Hardhat backend at the repository root (below), and the Next.js frontend in [`frontend/`](frontend/). See [`CLAUDE.md`](CLAUDE.md) for the ownership boundary between them and the protected backend paths the frontend must never edit.
 
 ## Backend
